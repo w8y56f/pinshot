@@ -30,7 +30,7 @@ class ReleaseTests(unittest.TestCase):
                 apk = root / 'new.apk'
                 apk.write_bytes(b'apk')
                 m = dict(apkName='new.apk', versionCode=6, versionName='1.5.1', minSdk=30, sha256='hash', commit='a'*40)
-                old = dict(tag_name='1.5.1', body='', assets=[dict(name='old.apk')])
+                old = dict(id=10, tag_name='1.5.1', body='', assets=[dict(name='old.apk')])
                 online = dict(tag_name='1.5.1', html_url='https://example.com', assets=[dict(name='update.json', id=1), dict(name='new.apk', id=2)])
                 record = {**m, 'certificates': ['cert']}
                 events = []
@@ -51,6 +51,18 @@ class ReleaseTests(unittest.TestCase):
                         self.assertEqual(['upload', 'upload', 'edit', 'delete-asset'], [e[2] for e in events])
                         self.assertIn('new.apk', events[0][4])
                         self.assertIn('update.json', events[1][4])
+
+    def test_new_draft_is_resolved_by_id_not_tag_endpoint(self):
+        metadata = dict(versionName='1.1.0', commit='a'*40, apkName='new.apk', sha256='hash')
+        draft = dict(id=123, tag_name='1.1.0', draft=True, assets=[])
+        endpoints = []
+        def api(repo, endpoint):
+            endpoints.append(endpoint)
+            raise ValueError('stop at ID lookup')
+        with patch.object(r, 'run', return_value='a'*40 + '\trefs/tags/1.1.0'), patch.object(r, 'releases', return_value=[draft]), patch.object(r, 'api', side_effect=api):
+            with self.assertRaisesRegex(ValueError, 'stop at ID lookup'):
+                r.publish('o/r', None, metadata, Path('new.apk'), Path('notes'))
+        self.assertEqual(['releases/123'], endpoints)
 
     def test_apk_version_and_signature_guards(self):
         actual = dict(versionCode=6, versionName='1.5.1', minSdk=30,

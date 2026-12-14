@@ -70,3 +70,7 @@ python3 -m unittest discover -s scripts -p 'test_*.py'
 ## 1.1.0 发布准备（2026-12-14）
 
 用户已授权提交、推送及发布。versionName 为 1.1.0；发布脚本回溯历史 APK 后将 versionCode 从 1002 递增至 1003。此配置的 Debug 构建、26 项 JVM 测试及 Lint 通过，6 项发布脚本测试通过。发布包从干净提交重新准备，签名继续沿用历史 Debug key；APK 和 update.json 仅生成于忽略的输出目录。设备验证仍受限于 adb 无连接设备，覆盖安装保留数据尚未验证。
+
+### 草稿发布恢复
+
+GitHub 的按 Tag 查询接口可能不返回草稿；脚本从 Release 列表解析新草稿，并使用 Release ID 查询附件。1.1.0 首次尝试已创建草稿和 Tag、尚未上传附件时发现此问题；修正发布工具后复用空草稿及未发布 code 1003，保留原 Tag。实际构建提交以 update.json 和发布说明为准。

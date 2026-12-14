@@ -130,13 +130,13 @@ def publish(repository, release, metadata, apk, notes):
             raise ValueError('First release tag must already point to the build commit on origin')
         run('gh', 'release', 'create', tag, '--repo', repository, '--verify-tag', '--draft',
             '--title', f'PinShot {tag}', '--notes-file', str(notes))
-        release = api(repository, f'releases/tags/{tag}')
+        release = next(r for r in releases(repository) if r['tag_name'] == tag)
     plan = upload_plan(release['assets'], metadata)
     if plan[0][0] == 'apk':
         run('gh', 'release', 'upload', tag, str(apk), '--repo', repository)
     # APK is in place before replacing pointer. A failed retry retains all old APKs.
     run('gh', 'release', 'upload', tag, str(OUT / 'update.json'), '--clobber', '--repo', repository)
-    online = api(repository, f'releases/tags/{tag}')
+    online = api(repository, f'releases/{release["id"]}')
     pointer = next(a for a in online['assets'] if a['name'] == 'update.json')
     if json.loads(download(repository, pointer)) != metadata:
         raise ValueError('Online metadata mismatch; retaining old APKs')

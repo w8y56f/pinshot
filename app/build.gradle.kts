@@ -40,7 +40,7 @@ android {
         applicationId = "dev.stone.pinshot"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1003
+        versionCode = 1004
         versionName = "1.1.0"
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }

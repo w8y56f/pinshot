@@ -18,7 +18,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
 import android.provider.Settings
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.View
 import android.view.MotionEvent
@@ -335,9 +339,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSettings() {
+        val about = SpannableString("关于").apply {
+            setSpan(ForegroundColorSpan(getColor(R.color.icon_background)), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(UnderlineSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         AlertDialog.Builder(this)
             .setTitle("设置")
-            .setItems(arrayOf("关于")) { _, _ -> showAbout() }
+            .setItems(arrayOf<CharSequence>(about)) { _, _ -> showAbout() }
             .setNegativeButton("关闭", null)
             .show()
     }

@@ -70,4 +70,10 @@ PinShot needs the **Display over other apps** permission to show floating images
 
 ## Version
 
-Current project version: **1.0.2**.
+Current project version: **1.1.0**.
+
+## Updates and releases
+
+Settings → About provides a manual update check. Foreground checks run at most once every 24 hours, using the latest formal GitHub Release and its update.json asset. Updates compare versionCode, including repairs with an unchanged versionName. Users can defer, skip a build, or open the Release page to download manually. GitHub must be reachable. Older versions without this feature require one manual installation first.
+
+Daily builds keep their build code. See [release documentation](docs/RELEASING.md) for build preparation, signing checks and safe retries.

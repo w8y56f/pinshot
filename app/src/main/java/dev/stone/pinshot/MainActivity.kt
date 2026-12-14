@@ -346,7 +346,8 @@ class MainActivity : AppCompatActivity() {
         val suffix = if (BuildConfig.DEBUG && BuildConfig.GIT_DIRTY) "-dirty" else ""
         AlertDialog.Builder(this)
             .setTitle("关于")
-            .setMessage("PinShot\n版本 ${BuildConfig.VERSION_NAME}\nCommit ID ${BuildConfig.GIT_COMMIT}$suffix\n\nPowered by Stone Wang")
+            .setMessage("PinShot\n版本 ${BuildConfig.VERSION_NAME} / 构建 ${BuildConfig.VERSION_CODE}\nCommit ID ${BuildConfig.GIT_COMMIT}$suffix\n\nPowered by Stone Wang")
+            .setNeutralButton("检查更新") { _, _ -> (application as PinShotApplication).updates?.check(true) }
             .setPositiveButton("关闭", null)
             .show()
     }

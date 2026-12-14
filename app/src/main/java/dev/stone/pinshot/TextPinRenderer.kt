@@ -33,7 +33,7 @@ internal object TextPinRenderer {
         val layout = StaticLayout.Builder.obtain(value, 0, value.length, textPaint, width - padding * 2)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setIncludePad(false)
-            .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+            .setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)
             .build()
         val height = layout.height + padding * 2
         require(height <= 4096) { "文字内容太长，请缩短后再钉到屏幕" }

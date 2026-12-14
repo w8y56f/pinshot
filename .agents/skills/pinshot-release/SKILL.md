@@ -1,50 +1,26 @@
 ---
 name: pinshot-release
-description: Release PinShot by checking committed code, obtaining confirmation before committing pending changes, building a versioned APK, pushing the matching Git tag, and uploading the APK to GitHub Releases. Use when asked to release, package, or tag PinShot.
+description: Prepare, verify and publish PinShot APKs and GitHub update metadata with monotonically increasing build codes, preserving existing release tags.
 ---
 
 # PinShot release
 
-Use this skill only in the `pinshot` project. The project version is defined by `versionName` and `versionCode` in `app/build.gradle.kts`.
+Only use in this project. Read `docs/RELEASING.md` and `scripts/release.py`; use the script for history, APK, signature, metadata and upload checks. Derive owner/repo from actual origin. Daily builds do not change versionCode.
 
-## Release procedure
+## Authorization
 
-1. Read `versionName` and `versionCode` from `app/build.gradle.kts`. Keep the tag and APK filename versioned from this source; do not hard-code a version in commands. Do not silently change the version. If changing the version is requested, update Gradle and relevant README version references, increasing `versionCode` for an installable update.
-2. Before packaging, inspect `git status --short --branch`, the current branch, and local and remote tags and GitHub Releases. Check untracked files as well as tracked changes using `git status --porcelain`. If there are uncommitted changes, finish preparing the release changes, summarize the exact files and proposed commit, and ask the user to confirm committing them. Do not commit or package until confirmation is received; existing explicit approval for these same changes satisfies this requirement. Stage only the confirmed files, commit them, and verify the working tree is clean. If the exact version tag or GitHub Release already exists, stop and report it instead of replacing it.
-3. Capture the full release commit and its first seven characters. Confirm the intended branch and GitHub repository from `origin`. A request to publish this release authorizes pushing its confirmed commit and uploading the APK; a package-only or tag-only request does not authorize publishing a GitHub Release. For a requested release, check `gh auth status`, push the current branch to `origin` before building the APK, and verify the remote branch points to the captured release commit. Do not force-push. A package-only request ends after APK verification; a tag-only request performs only authorized tag actions.
-4. Build the APK from the clean release commit:
+A package-only task does not authorize pushing or publishing. Do not commit, push or publish when the user excludes those actions. Finish requested code/document work and routine debug verification without asking for permission. For a real release, prepare the complete changes (including the required versionCode change), inspect tracked/untracked status, summarize exact files and proposed commit, then obtain confirmation before committing unless the session already explicitly authorized those same changes. Do not package a release from uncommitted code. Never silently stash/discard unrelated work. Publishing a requested release authorizes pushing its confirmed commit and uploading its APK; preserve this existing authorization rule, with no extra publication confirmation.
 
-   ```sh
-   ./gradlew :app:assembleDebug --console=plain
-   ```
+## Procedure
 
-   This project currently has no release signing configuration. The debug APK is signed with Android's debug key; do not describe it as a production-signed APK. If release signing is configured later, use `:app:assembleRelease` and verify that signature instead. Never upload an unsigned APK. If a production-signed release is requested, explain that a private release keystore and credentials must first be configured securely, and never create or commit a keystore or credentials.
+1. Inspect status/branch, origin, local and remote tags and GitHub Releases. Run `python3 scripts/release.py plan` (read-only remote access; historical APK downloads go to ignored build output).
+2. Run `python3 scripts/release.py prepare` to reserve a versionCode if needed. This changes only Gradle and stops when the code must increase. versionName may remain unchanged. A prepared unpublished code above all published codes is reused. Prepare all release changes, obtain applicable commit approval, commit only approved files and verify clean status. No version increments for routine compilation/debugging.
+3. Rerun `prepare` from the confirmed clean commit. The script assembles debug APK, extracts actual manifest version/package/minSdk, verifies signatures against all historical APKs, calculates SHA-256 and writes full commit to ignored `app/build/release/update.json`. APK name is `pinshot-<versionName>-<versionCode>.apk`. Reuse the prepared APK/state for retries; do not rebuild or overwrite a different binary with the same code. Do not delete prepared state during a failed publish.
+4. Check generated metadata, test/Lint results and intended notes. This project uses Android debug signing, **not production signing**. Do not generate/change a keystore; a different debug key prevents upgrades and the script must stop. Verify `BuildConfig.GIT_COMMIT` and clean `GIT_DIRTY` (script checks generated source). Record any uncompleted device tests.
+5. For an authorized publication, push the confirmed branch normally and verify the remote commit. On first release of a versionName, create annotated tag exactly `<versionName>` at the build commit and push it normally. Existing historic `v0.9.0` remains unchanged. Never move/force-push a tag. For same-version repairs reuse its original Release and Tag; tag identifies first-release code, actual repair commit is in update.json and release notes.
+6. Write change notes into ignored build output; include “修复构建” for same-version repairs. Run `python3 scripts/release.py publish --notes app/build/release/changes.md`. It reuses the verified prepared artifact; checks clean source, remote branch, history and signatures; refuses immutable Releases or conflicting assets. First releases are created as drafts with the already pushed tag. New APK uploads first, update.json replaces second. Online metadata and downloaded APK are verified before publishing as latest formal Release and deleting old APKs. Release notes preserve prior history and record build code/full commit/hash/debug signing/tag semantics.
+7. Verify latest Release URL/assets and original tag target; report commit, APK, code, SHA-256, signature and device validation. Failures: report exact completed steps/blocker; retry identical prepared state, never guess a historical code or overwrite different same-code artifacts. Do not change repository visibility unless requested.
 
-5. Copy the built APK into the same output directory using the version name:
+## Concurrency and recovery
 
-   ```text
-   app/build/outputs/apk/debug/pinshot-<versionName>.apk
-   ```
-
-   Keep the original `app-debug.apk`. The output directory is ignored by Git. The clean debug-signed package has no `-dirty` suffix; its embedded commit ID must match the release commit.
-6. Check the APK is non-empty, verify its package version and signature, and confirm generated `BuildConfig.GIT_COMMIT` matches the release commit and `GIT_DIRTY` is false. Record the APK size and SHA-256 digest. Confirm `HEAD` and the clean working tree have not changed since the build; otherwise stop and rebuild from a confirmed clean commit. Do not commit the APK.
-7. Create an annotated tag named exactly `<versionName>` on the captured release commit, then push that tag:
-
-   ```sh
-   git tag -a <versionName> <releaseCommit> -m "PinShot <versionName>"
-   git push origin refs/tags/<versionName>
-   ```
-
-   Never add a `v` prefix or force-push/move existing tags. If a push fails, report the actual repository state.
-8. For a requested release, publish a GitHub Release using the confirmed repository and existing tag, and upload the versioned APK. Use `gh release create <versionName> <apkPath> --repo <owner/repo> --verify-tag --title "PinShot <versionName>" --notes-file <notesPath>`. Keep temporary notes in the ignored build directory. Notes should describe the changes, versionCode, release commit, SHA-256, and debug signing. Do not call a debug-signed APK production-signed.
-9. Verify the remote tag targets the captured commit, the release is published, and its APK asset is present. Report the release URL, commit, APK path, signature type, and checksum. Change repository visibility only when the user explicitly requests it; perform that change after successful publication and verify the resulting visibility.
-
-## Version format
-
-Use the Gradle `versionName` exactly, such as `0.9.0`, for both the APK suffix and Git tag. Keep `versionCode` as the monotonically increasing Android build number; do not derive it from the tag.
-
-## Daily Android Studio Debug
-
-Creating this skill does not execute a release. Daily Debug builds need no commit: the UI displays `<versionName> (<seven-character-commit>)`, adding `-dirty` inside the parentheses when `git status --porcelain` reports tracked or untracked changes. For example, `0.9.0 (abcdef1-dirty)` uses the actual HEAD prefix, not a fixed placeholder. Gradle generates `BuildConfig.GIT_COMMIT` and debug `GIT_DIRTY` at build time. A clean debug-signed release has no dirty suffix. The release variant hides dirty; this does not permit publishing an uncommitted working tree.
-
-If uncommitted changes do not belong to the release, do not silently commit, discard, or stash them. Resolve the scope with the user before packaging. Ask for commit approval only after the intended files and proposed commit are concrete and reviewable. Do not publish while that approval is pending. The repository is currently `w8y56f/pinshot`; confirm it from the actual origin. On a failure, report which steps succeeded and the exact blocker; do not automatically delete or replace tags or releases.
+The script uses a common-Git-directory file lock and atomic remote branch `pinshot-release-lock` during publish. An existing lock means stop; never override an active publisher. A process crash may leave that remote branch. Confirm no publisher is running, inspect its commit, and remove the stale lock explicitly before retrying. Do not delete the release/tag or prepared state to work around a failure. If a conflicting same-name asset lacks a verifiable digest, stop and investigate rather than clobber it. See release documentation for recovery boundaries.
